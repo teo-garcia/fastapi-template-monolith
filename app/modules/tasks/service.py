@@ -38,7 +38,8 @@ class TasksService:
         return list(result.scalars().all()), total
 
     async def find_one(self, task_id: str) -> Task:
-        task = await self.db.get(Task, task_id)
+        # PostgreSQL text cannot hold a null character; such an id cannot exist.
+        task = None if "\x00" in task_id else await self.db.get(Task, task_id)
         if task is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
         return task

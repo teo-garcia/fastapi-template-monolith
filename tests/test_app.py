@@ -87,3 +87,27 @@ async def test_unknown_route_uses_error_envelope(client: AsyncClient) -> None:
         "error": "HTTPException",
         "meta": {"requestId": "00000000-0000-4000-8000-000000000001"},
     }
+
+
+@pytest.mark.e2e
+async def test_invalid_request_id_is_replaced(client: AsyncClient) -> None:
+    response = await client.get("/", headers={"x-request-id": "bad id <script>"})
+    assert response.headers["x-request-id"] != "bad id <script>"
+    assert response.headers["x-request-id"]
+
+    kept = await client.get("/", headers={"x-request-id": "req-1.a_b"})
+    assert kept.headers["x-request-id"] == "req-1.a_b"
+
+
+@pytest.mark.e2e
+async def test_unmatched_requests_share_one_metric_label(monkeypatch: pytest.MonkeyPatch, client: AsyncClient) -> None:
+    monkeypatch.setenv("METRICS_ENABLED", "true")
+    get_settings.cache_clear()
+    from app.main import create_app
+
+    app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as metrics_client:
+        await metrics_client.get("/scan-one")
+        body = (await metrics_client.get("/metrics")).text
+    assert 'route="unmatched"' in body
+    assert "scan-one" not in body

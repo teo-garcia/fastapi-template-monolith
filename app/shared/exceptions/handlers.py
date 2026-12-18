@@ -48,10 +48,28 @@ async def _http_exception_handler(request: Request, exc: HTTPException | Starlet
     )
 
 
+def _validation_details(exc: RequestValidationError) -> list[dict[str, Any]]:
+    # Only location, message and type: raw input (bytes, exceptions) is not serializable.
+    return [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+
+
 async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    details = _validation_details(exc)
+    types = {detail["type"] for detail in details}
+    if "json_invalid" in types:
+        return JSONResponse(
+            status_code=400,
+            content=_api_error_body(request, 400, "Malformed JSON body", "BadRequestError"),
+        )
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if "model_attributes_type" in types and content_type != "application/json" and not content_type.endswith("+json"):
+        return JSONResponse(
+            status_code=415,
+            content=_api_error_body(request, 415, "Content-Type must be application/json", "UnsupportedMediaTypeError"),
+        )
     return JSONResponse(
         status_code=422,
-        content=_api_error_body(request, 422, "Validation failed", "ValidationError", exc.errors()),
+        content=_api_error_body(request, 422, "Validation failed", "ValidationError", details),
     )
 
 

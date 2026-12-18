@@ -52,8 +52,9 @@ class TestTasksCRUD:
         assert data["status"] == "PENDING"
         assert data["priority"] == 3
         assert "id" in data
-        assert "created_at" in data
-        assert "updated_at" in data
+        assert "createdAt" in data
+        assert "updatedAt" in data
+        assert "created_at" not in data
 
     async def test_list_tasks(self, client: AsyncClient) -> None:
         await client.post(f"{API_PREFIX}/tasks", json={"title": "Task for listing"})
@@ -162,4 +163,54 @@ class TestTasksNotFound:
 
     async def test_delete_nonexistent_task(self, client: AsyncClient) -> None:
         response = await client.delete(f"{API_PREFIX}/tasks/nonexistent-id")
+        assert response.status_code == 404
+
+
+@pytest.mark.e2e
+class TestTaskInputRules:
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"title": "   "},
+            {"title": None},
+            {"title": "a\u0000b"},
+            {"title": "a", "unexpected": True},
+            {"title": "a", "description": "x" * 2001},
+        ],
+    )
+    async def test_invalid_body_returns_422(self, client: AsyncClient, body: dict[str, Any]) -> None:
+        response = await client.post(f"{API_PREFIX}/tasks", json=body)
+        assert response.status_code == 422
+        assert_error_envelope(response.json(), 422, "POST")
+
+    async def test_malformed_json_returns_400(self, client: AsyncClient) -> None:
+        response = await client.post(
+            f"{API_PREFIX}/tasks", content='{"title":', headers={"content-type": "application/json"}
+        )
+        assert response.status_code == 400
+        assert_error_envelope(response.json(), 400, "POST")
+
+    async def test_unsupported_content_type_returns_415(self, client: AsyncClient) -> None:
+        response = await client.post(f"{API_PREFIX}/tasks", content="title=a", headers={"content-type": "text/plain"})
+        assert response.status_code == 415
+        assert_error_envelope(response.json(), 415, "POST")
+
+    async def test_patch_clears_description_and_keeps_other_fields(self, client: AsyncClient) -> None:
+        created = payload(
+            await client.post(f"{API_PREFIX}/tasks", json={"title": "Keep", "description": "gone", "priority": 4})
+        )
+        response = await client.patch(f"{API_PREFIX}/tasks/{created['id']}", json={"description": None})
+        assert response.status_code == 200
+        data = payload(response)
+        assert data["description"] is None
+        assert data["title"] == "Keep"
+        assert data["priority"] == 4
+
+    async def test_patch_rejects_null_for_required_fields(self, client: AsyncClient) -> None:
+        created = payload(await client.post(f"{API_PREFIX}/tasks", json={"title": "Keep"}))
+        response = await client.patch(f"{API_PREFIX}/tasks/{created['id']}", json={"title": None})
+        assert response.status_code == 422
+
+    async def test_null_character_in_task_id_returns_404(self, client: AsyncClient) -> None:
+        response = await client.get(f"{API_PREFIX}/tasks/a%00b")
         assert response.status_code == 404
