@@ -1,12 +1,15 @@
 .PHONY: dev start build ruff-config lint lint-check lint-types format format-check test test-cov test-e2e check db-migrate db-deploy db-reset db-seed docker-dev
 
+# PORT from the environment wins, then .env, then 8000.
+PORT ?= $(or $(shell sed -n 's/^PORT=\([0-9][0-9]*\).*/\1/p' .env 2>/dev/null),8000)
+
 # -- Development --
 
 dev:
-	uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+	uv run uvicorn app.main:app --reload --host 0.0.0.0 --port $(PORT)
 
 start:
-	uv run gunicorn app.main:app -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:8000 --no-control-socket
+	uv run gunicorn app.main:app -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:$(PORT) --no-control-socket
 
 build:
 	docker build -f docker/Dockerfile -t fastapi-template-monolith .
