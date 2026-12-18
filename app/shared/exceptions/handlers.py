@@ -53,6 +53,20 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, Any]]:
     return [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
 
 
+def _field_errors(details: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Group messages by field: the JSON field or query parameter, a dotted path
+    when nested, and `body` when the body itself is invalid."""
+    errors: dict[str, list[str]] = {}
+    for detail in details:
+        field = ".".join(str(part) for part in detail["loc"][1:]) or "body"
+        message = detail["msg"].removeprefix("Value error, ")
+        message = message[:1].upper() + message[1:]
+        if not message.endswith("."):
+            message += "."
+        errors.setdefault(field, []).append(message)
+    return errors
+
+
 async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     details = _validation_details(exc)
     types = {detail["type"] for detail in details}
@@ -69,7 +83,7 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
         )
     return JSONResponse(
         status_code=422,
-        content=_api_error_body(request, 422, "Validation failed", "ValidationError", details),
+        content=_api_error_body(request, 422, "Validation failed", "ValidationError", _field_errors(details)),
     )
 
 
