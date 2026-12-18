@@ -1,4 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>teo-garcia/templates//renovate/active"]
+  "extends": ["github>teo-garcia/templates//renovate/active"],
+  "packageRules": [
+    {
+      "description": "slowapi cannot see FastAPI 0.137+ nested routers, so rate limiting silently stops (tests/test_rate_limit.py)",
+      "matchPackageNames": ["fastapi"],
+      "allowedVersions": "<0.137"
+    },
+    {
+      "description": "opentelemetry-instrumentation-sqlalchemy supports SQLAlchemy below 2.1 only (tests/test_telemetry.py)",
+      "matchPackageNames": ["sqlalchemy"],
+      "allowedVersions": "<2.1"
+    }
+  ]
 }
