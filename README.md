@@ -117,7 +117,30 @@ contraction with the first code release that stops using the old shape.
 | `GET /health`      | Full health summary                |
 | `GET /metrics`     | Prometheus-compatible metrics      |
 
-Structured logs via structlog with request ID propagation.
+Structured logs via structlog with request ID propagation. An incoming
+`x-request-id` is kept only if it matches `[A-Za-z0-9._-]{1,128}`; otherwise a
+new one is generated. Requests that match no route are counted as
+`route="unmatched"`.
+
+### API Errors
+
+Task JSON uses camelCase (`createdAt`, `pageSize`). Errors use one envelope:
+invalid values and unknown fields return 422, broken JSON 400, an unsupported
+content type 415, an unknown task 404. Unexpected errors return a generic 500;
+details go to the logs only.
+
+### Rate Limiting and Outages
+
+Clients are keyed by the socket address. With `TRUST_PROXY_HOPS=N`, the Nth
+`X-Forwarded-For` entry from the right is used instead (the production compose
+sets `1` for the bundled nginx). Keep `0` when no proxy is in front.
+`gunicorn.conf.py` stops the server from rewriting the address itself. 429
+responses carry `Retry-After` and `x-ratelimit-*` headers.
+
+Redis timeouts are about 1 s. If Redis is down, requests keep working (rate
+limiting falls back to memory) and `/health/ready` returns 503. If Postgres is
+down, readiness returns 503 and requests fail with an enveloped 500 within
+about 3 s. Both recover without a restart.
 
 ---
 
@@ -128,9 +151,10 @@ Structured logs via structlog with request ID propagation.
 | `DATABASE_URL` | PostgreSQL connection string | Required      |
 | `HTTP_PORT`    | Nginx host port in production compose | `8080` |
 | `API_PREFIX`   | Versioned API route prefix   | `/api/v1`     |
-| `REDIS_URL`    | Redis connection string      | Required      |
+| `REDIS_HOST`, `REDIS_PORT` | Redis address    | `localhost`, `6379` |
 | `LOG_LEVEL`    | Logging verbosity            | `info`        |
-| `ENVIRONMENT`  | Runtime environment          | `development` |
+| `THROTTLE_LIMIT` | Rate limit per client      | `100/minute`  |
+| `TRUST_PROXY_HOPS` | Proxies that append to `X-Forwarded-For` | `0` |
 
 See `.env.example` for the full list.
 

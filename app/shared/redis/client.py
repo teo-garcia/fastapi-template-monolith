@@ -9,6 +9,8 @@ redis_client = Redis(
     port=settings.redis_port,
     password=settings.redis_password or None,
     decode_responses=True,
+    socket_connect_timeout=1,
+    socket_timeout=1,
 )
 
 

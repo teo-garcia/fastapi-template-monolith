@@ -5,7 +5,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-UNKNOWN_ROUTE = "__unknown__"
+UNKNOWN_ROUTE = "unmatched"
 
 REQUEST_COUNT = Counter(
     "http_requests_total",

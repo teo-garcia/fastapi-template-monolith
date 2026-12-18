@@ -11,6 +11,9 @@ engine = create_async_engine(
     echo=settings.database_echo,
     pool_size=settings.database_pool_size,
     max_overflow=settings.database_max_overflow,
+    pool_timeout=3,
+    pool_pre_ping=True,
+    connect_args={"timeout": 3, "command_timeout": 5},
 )
 
 async_session_factory = async_sessionmaker(

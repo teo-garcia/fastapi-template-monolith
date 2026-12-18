@@ -19,6 +19,7 @@ from app.shared.middleware.request_id import RequestIdMiddleware
 from app.shared.middleware.response_envelope import ResponseEnvelopeMiddleware
 from app.shared.middleware.security_headers import SecurityHeadersMiddleware
 from app.shared.openapi.envelope import custom_openapi
+from app.shared.rate_limit import client_address_resolver
 from app.shared.redis.client import redis_client
 from app.shared.telemetry import configure_telemetry, shutdown_telemetry
 
@@ -72,15 +73,15 @@ def create_app() -> FastAPI:
 
     # Rate limiting
     from slowapi import Limiter
-    from slowapi.util import get_remote_address
 
     limiter = Limiter(
-        key_func=get_remote_address,
+        key_func=client_address_resolver(settings.trust_proxy_hops),
         default_limits=[settings.throttle_limit],
         headers_enabled=True,
         storage_uri=settings.redis_url,
         in_memory_fallback_enabled=True,
         swallow_errors=True,
+        storage_options={"socket_connect_timeout": 1, "socket_timeout": 1},  # type: ignore[dict-item]
     )
     app.state.limiter = limiter
 
