@@ -91,7 +91,7 @@ jobs:
           echo "$!" > "$RUNNER_TEMP/backend-conformance.pid"
 
       - name: Shared backend conformance
-        uses: teo-garcia/templates/conformance/backend@6cbbd80ad55d48de10e550b3ade8e60687582401
+        uses: teo-garcia/templates/conformance/backend@bca45ae1d244010bdc51f41dc81602d10c930f7b
         with:
           base_url: http://127.0.0.1:43118
           cors_origin: http://localhost:3000
