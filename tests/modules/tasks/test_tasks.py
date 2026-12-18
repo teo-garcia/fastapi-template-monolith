@@ -183,6 +183,38 @@ class TestTaskInputRules:
         assert response.status_code == 422
         assert_error_envelope(response.json(), 422, "POST")
 
+    @pytest.mark.parametrize(
+        ("body", "field"),
+        [
+            ({"title": ""}, "title"),
+            ({"title": None}, "title"),
+            ({"title": "a", "priority": 99}, "priority"),
+            ({"title": "a", "status": "nope"}, "status"),
+            ({"title": "a", "unexpected": True}, "unexpected"),
+            ({"title": "a\u0000b"}, "title"),
+            ([1], "body"),
+        ],
+    )
+    async def test_validation_errors_map_fields_to_messages(
+        self, client: AsyncClient, body: object, field: str
+    ) -> None:
+        response = await client.post(f"{API_PREFIX}/tasks", json=body)
+        assert response.status_code == 422
+        data = response.json()
+        assert data["error"] == "ValidationError"
+        assert list(data["errors"]) == [field]
+        messages = data["errors"][field]
+        assert messages
+        assert all(isinstance(m, str) and m.endswith(".") and "Value error" not in m for m in messages)
+
+    @pytest.mark.parametrize("query", ["page=0", "page=abc", "pageSize=0", "pageSize=101", "status=nope"])
+    async def test_invalid_query_errors_name_the_parameter(self, client: AsyncClient, query: str) -> None:
+        response = await client.get(f"{API_PREFIX}/tasks?{query}")
+        assert response.status_code == 422
+        data = response.json()
+        assert data["error"] == "ValidationError"
+        assert list(data["errors"]) == [query.split("=")[0]]
+
     async def test_malformed_json_returns_400(self, client: AsyncClient) -> None:
         response = await client.post(
             f"{API_PREFIX}/tasks", content='{"title":', headers={"content-type": "application/json"}

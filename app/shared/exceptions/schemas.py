@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,12 +12,12 @@ class ErrorMeta(BaseModel):
 class ErrorEnvelope(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    success: Literal[False] = False
+    success: Literal[False]
     status_code: int = Field(..., alias="statusCode", ge=400)
     timestamp: str
     path: str
     method: str
-    message: str | list[str]
+    message: str
     error: str
-    errors: Any | None = None
+    errors: dict[str, list[str]] | None = None
     meta: ErrorMeta | None = None
