@@ -126,7 +126,9 @@ new one is generated. Requests that match no route are counted as
 
 Task JSON uses camelCase (`createdAt`, `pageSize`). Errors use one envelope:
 invalid values and unknown fields return 422, broken JSON 400, an unsupported
-content type 415, an unknown task 404. Unexpected errors return a generic 500;
+content type 415, an unknown task 404. A 422 adds `errors`, a map from each
+field (or query parameter, dotted when nested, `body` for a non-object body)
+to its messages. Task ids are strings. Unexpected errors return a generic 500;
 details go to the logs only.
 
 ### Rate Limiting and Outages

@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.models import TaskStatus
@@ -15,6 +15,9 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorEnvelope},
     422: {"model": ErrorEnvelope},
 }
+
+
+TaskId = Annotated[str, Path(alias="id")]
 
 
 def _get_service(db: AsyncSession = Depends(get_db)) -> TasksService:
@@ -36,8 +39,8 @@ async def list_tasks(
     )
 
 
-@router.get("/{task_id}", response_model=TaskResponse, responses=ERROR_RESPONSES)
-async def get_task(task_id: str, service: TasksService = Depends(_get_service)) -> TaskResponse:
+@router.get("/{id}", response_model=TaskResponse, responses=ERROR_RESPONSES)
+async def get_task(task_id: TaskId, service: TasksService = Depends(_get_service)) -> TaskResponse:
     task = await service.find_one(task_id)
     return TaskResponse.model_validate(task)
 
@@ -50,14 +53,14 @@ async def create_task(data: CreateTaskSchema, service: TasksService = Depends(_g
     return TaskResponse.model_validate(task)
 
 
-@router.patch("/{task_id}", response_model=TaskResponse, responses=ERROR_RESPONSES)
+@router.patch("/{id}", response_model=TaskResponse, responses=ERROR_RESPONSES)
 async def update_task(
-    task_id: str, data: UpdateTaskSchema, service: TasksService = Depends(_get_service)
+    task_id: TaskId, data: UpdateTaskSchema, service: TasksService = Depends(_get_service)
 ) -> TaskResponse:
     task = await service.update(task_id, data)
     return TaskResponse.model_validate(task)
 
 
-@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT, responses={404: {"model": ErrorEnvelope}})
-async def delete_task(task_id: str, service: TasksService = Depends(_get_service)) -> None:
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT, responses={404: {"model": ErrorEnvelope}})
+async def delete_task(task_id: TaskId, service: TasksService = Depends(_get_service)) -> None:
     await service.delete(task_id)

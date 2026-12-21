@@ -39,7 +39,7 @@ async def test_openapi_schema_available(client: AsyncClient) -> None:
     assert list_schema["allOf"][1]["properties"]["data"]["$ref"] == "#/components/schemas/TaskListResponse"
 
     # 204 has no body, so it must not advertise an envelope.
-    delete_responses = data["paths"]["/api/v1/tasks/{task_id}"]["delete"]["responses"]
+    delete_responses = data["paths"]["/api/v1/tasks/{id}"]["delete"]["responses"]
     assert "content" not in delete_responses["204"]
 
     # Health is parsed by orchestrators and must stay unwrapped.
@@ -111,3 +111,14 @@ async def test_unmatched_requests_share_one_metric_label(monkeypatch: pytest.Mon
         body = (await metrics_client.get("/metrics")).text
     assert 'route="unmatched"' in body
     assert "scan-one" not in body
+
+
+async def test_openapi_documents_task_path_and_validation_errors(client: AsyncClient) -> None:
+    document = (await client.get("/openapi.json")).json()
+    assert "/api/v1/tasks/{id}" in document["paths"]
+    schemas = document["components"]["schemas"]
+    assert sorted(schemas["TaskResponse"]["required"]) == sorted(schemas["TaskResponse"]["properties"])
+    assert len(schemas["TaskResponse"]["properties"]) == 7
+    errors = schemas["ErrorEnvelope"]["properties"]["errors"]["anyOf"][0]
+    assert errors["additionalProperties"]["items"] == {"type": "string"}
+    assert "success" in schemas["ErrorEnvelope"]["required"]
