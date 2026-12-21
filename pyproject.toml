@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-template-monolith"
-version = "0.1.0"
+version = "0.2.0"
 description = "FastAPI monolith template with PostgreSQL, Redis, observability, and production-grade tooling"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
