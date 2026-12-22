@@ -139,7 +139,21 @@ async def test_client_disconnect(capsys: pytest.CaptureFixture[str]) -> None:
 
 @pytest.mark.e2e
 @pytest.mark.usefixtures("production_logging")
-async def test_disconnect_during_get(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize(
+    ("method", "path", "route", "operation"),
+    [
+        ("GET", "/api/v1/tasks", "/api/v1/tasks", "find_all"),
+        ("DELETE", "/api/v1/tasks/123", "/api/v1/tasks/{id}", "delete"),
+    ],
+)
+async def test_disconnect_during_handler(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    method: str,
+    path: str,
+    route: str,
+    operation: str,
+) -> None:
     import socket
 
     import uvicorn
@@ -151,12 +165,12 @@ async def test_disconnect_during_get(monkeypatch: pytest.MonkeyPatch, capsys: py
     entered = asyncio.Event()
     release = asyncio.Event()
 
-    async def delayed_lookup(*args: object, **kwargs: object) -> tuple[list[object], int]:
+    async def delayed_service(*args: object, **kwargs: object) -> tuple[list[object], int] | None:
         entered.set()
         await release.wait()
-        return [], 0
+        return ([], 0) if operation == "find_all" else None
 
-    monkeypatch.setattr(TasksService, "find_all", delayed_lookup)
+    monkeypatch.setattr(TasksService, operation, delayed_service)
     config = uvicorn.Config(create_app(), log_config=None, lifespan="off", access_log=False)
     server = uvicorn.Server(config)
     with socket.socket() as sock:
@@ -167,7 +181,7 @@ async def test_disconnect_during_get(monkeypatch: pytest.MonkeyPatch, capsys: py
         try:
             async with asyncio.timeout(5):
                 _, writer = await asyncio.open_connection(host, port)
-                writer.write(b"GET /api/v1/tasks HTTP/1.1\r\nHost: localhost\r\nX-Request-ID: delayed-get\r\n\r\n")
+                writer.write(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\nX-Request-ID: delayed\r\n\r\n".encode())
                 await writer.drain()
                 await entered.wait()
                 writer.close()
@@ -181,8 +195,9 @@ async def test_disconnect_during_get(monkeypatch: pytest.MonkeyPatch, capsys: py
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     (event,) = [event for event in events if event["event"] == "request"]
     assert event["status"] == 499
-    assert event["route"] == "/api/v1/tasks"
-    assert event["request_id"] == "delayed-get"
+    assert event["method"] == method
+    assert event["route"] == route
+    assert event["request_id"] == "delayed"
     assert event["error_kind"] == "client_disconnect"
 
 
@@ -211,3 +226,24 @@ async def test_chunked_request_body_arrives_intact(capsys: pytest.CaptureFixture
     events = [json.loads(line) for line in captured.out.splitlines()]
     (event,) = [event for event in events if event["event"] == "request"]
     assert event["status"] == 200
+
+
+@pytest.mark.parametrize(
+    "header",
+    [(b"expect", b"100-continue"), (b"content-length", b"7"), (b"transfer-encoding", b"chunked")],
+)
+async def test_get_does_not_start_an_upload_before_the_handler_requests_it(header: tuple[bytes, bytes]) -> None:
+    from unittest.mock import AsyncMock
+
+    from starlette.types import Receive, Scope, Send
+
+    from app.shared.middleware.logging_mw import LoggingMiddleware
+
+    async def reject(scope: Scope, receive: Receive, send: Send) -> None:
+        await asyncio.sleep(0)
+        await send({"type": "http.response.start", "status": 403})
+        await send({"type": "http.response.body", "body": b""})
+
+    receive = AsyncMock(return_value={"type": "http.request", "body": b"private"})
+    await LoggingMiddleware(reject)({"type": "http", "method": "GET", "headers": [header]}, receive, AsyncMock())
+    receive.assert_not_awaited()

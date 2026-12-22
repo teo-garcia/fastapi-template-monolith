@@ -51,10 +51,10 @@ class LoggingMiddleware:
                 await incoming.put(exc)
 
         # Do not start reading an upload (or trigger 100 Continue) before
-        # the application asks for it. A bodyless GET may never call receive.
+        # the application asks for it. Bodyless requests may never call receive.
         watcher = None
         if (
-            request.method in {"GET", "HEAD"}
+            "expect" not in request.headers
             and request.headers.get("content-length", "0") == "0"
             and "transfer-encoding" not in request.headers
         ):
