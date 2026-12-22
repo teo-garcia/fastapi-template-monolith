@@ -1,15 +1,12 @@
 from datetime import UTC, datetime
 from typing import Any
 
-import structlog
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
-logger = structlog.get_logger("exceptions")
 
 
 def _request_path(request: Request) -> str:
@@ -88,7 +85,6 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
 
 
 async def _integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
-    await logger.awarning("integrity_error", detail=str(exc.orig))
     return JSONResponse(
         status_code=409,
         content=_api_error_body(
@@ -117,9 +113,9 @@ def _rate_limit_error_handler(request: Request, exc: RateLimitExceeded) -> Respo
 
 async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     request_id = getattr(request.state, "request_id", "unknown")
-    await logger.aerror("unhandled_error", exc_info=exc, request_id=request_id)
     return JSONResponse(
         status_code=500,
+        headers={"X-Request-ID": request_id},
         content=_api_error_body(
             request,
             500,

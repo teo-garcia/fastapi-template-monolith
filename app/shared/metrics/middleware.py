@@ -20,7 +20,7 @@ REQUEST_DURATION = Histogram(
 )
 
 
-def _route_label(request: Request) -> str:
+def route_label(request: Request) -> str:
     route = request.scope.get("route")
     path = getattr(route, "path", None)
     return path if isinstance(path, str) else UNKNOWN_ROUTE
@@ -34,7 +34,7 @@ class MetricsMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         duration = time.perf_counter() - start
 
-        route = _route_label(request)
+        route = route_label(request)
         REQUEST_COUNT.labels(method=request.method, route=route, status=str(response.status_code)).inc()
         REQUEST_DURATION.labels(method=request.method, route=route).observe(duration)
 

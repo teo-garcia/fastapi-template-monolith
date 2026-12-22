@@ -4,6 +4,17 @@ import sys
 import structlog
 
 
+def _safe_event(
+    _: structlog.types.WrappedLogger, __: str, event: structlog.types.EventDict
+) -> structlog.types.EventDict:
+    # Framework and driver messages can embed URLs, SQL parameters or tracebacks.
+    if not event["_from_structlog"]:
+        event["event"] = "framework_log"
+    event.pop("exc_info", None)
+    event.pop("stack_info", None)
+    return event
+
+
 def configure_logging(log_level: str = "INFO", *, json_output: bool = True) -> None:
     """Configure structlog with stdlib integration. JSON in production, console in dev."""
     shared_processors: list[structlog.types.Processor] = [
@@ -11,8 +22,6 @@ def configure_logging(log_level: str = "INFO", *, json_output: bool = True) -> N
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
     ]
 
     renderer: structlog.types.Processor = (
@@ -26,11 +35,13 @@ def configure_logging(log_level: str = "INFO", *, json_output: bool = True) -> N
         ],
         logger_factory=structlog.stdlib.LoggerFactory(),
         wrapper_class=structlog.stdlib.BoundLogger,
-        cache_logger_on_first_use=True,
     )
 
     formatter = structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=shared_processors,
+        use_get_message=False,
         processors=[
+            _safe_event,
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             renderer,
         ],
@@ -44,6 +55,7 @@ def configure_logging(log_level: str = "INFO", *, json_output: bool = True) -> N
     root_logger.addHandler(handler)
     root_logger.setLevel(log_level.upper())
 
+    logging.getLogger("uvicorn.access").disabled = True
     for name in ("uvicorn", "uvicorn.access", "uvicorn.error"):
         uv_logger = logging.getLogger(name)
         uv_logger.handlers.clear()
