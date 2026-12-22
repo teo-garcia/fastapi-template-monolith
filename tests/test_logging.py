@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
 import structlog
@@ -135,3 +135,79 @@ async def test_client_disconnect(capsys: pytest.CaptureFixture[str]) -> None:
     assert event["status"] == 499
     assert event["request_id"] == "req3"
     assert event["error_kind"] == "client_disconnect"
+
+
+@pytest.mark.e2e
+@pytest.mark.usefixtures("production_logging")
+async def test_disconnect_during_get(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import socket
+
+    import uvicorn
+
+    from app.main import create_app
+    from app.modules.tasks.service import TasksService
+
+    configure_logging()
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def delayed_lookup(*args: object, **kwargs: object) -> tuple[list[object], int]:
+        entered.set()
+        await release.wait()
+        return [], 0
+
+    monkeypatch.setattr(TasksService, "find_all", delayed_lookup)
+    config = uvicorn.Config(create_app(), log_config=None, lifespan="off", access_log=False)
+    server = uvicorn.Server(config)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        host, port = sock.getsockname()
+        task = asyncio.create_task(server.serve(sockets=[sock]))
+        try:
+            async with asyncio.timeout(5):
+                _, writer = await asyncio.open_connection(host, port)
+                writer.write(b"GET /api/v1/tasks HTTP/1.1\r\nHost: localhost\r\nX-Request-ID: delayed-get\r\n\r\n")
+                await writer.drain()
+                await entered.wait()
+                writer.close()
+                await writer.wait_closed()
+                await asyncio.sleep(0.05)
+        finally:
+            release.set()
+            server.should_exit = True
+            await task
+
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    (event,) = [event for event in events if event["event"] == "request"]
+    assert event["status"] == 499
+    assert event["route"] == "/api/v1/tasks"
+    assert event["request_id"] == "delayed-get"
+    assert event["error_kind"] == "client_disconnect"
+
+
+@pytest.mark.usefixtures("production_logging")
+async def test_chunked_request_body_arrives_intact(capsys: pytest.CaptureFixture[str]) -> None:
+    from fastapi import Request
+
+    from app.main import create_app
+
+    configure_logging()
+    app = create_app()
+
+    @app.post("/upload")
+    async def upload(request: Request) -> str:
+        return (await request.body()).decode()
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"private-"
+        yield b"payload"
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/upload", content=chunks())
+    assert response.json()["data"] == "private-payload"
+    captured = capsys.readouterr()
+    assert "private" not in captured.out + captured.err
+    events = [json.loads(line) for line in captured.out.splitlines()]
+    (event,) = [event for event in events if event["event"] == "request"]
+    assert event["status"] == 200

@@ -1,5 +1,6 @@
 import asyncio
 import time
+from contextlib import suppress
 
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
@@ -29,15 +30,52 @@ class LoggingMiddleware:
         disconnected = False
         error_kind = "application"
 
-        async def observe_receive() -> Message:
+        # Uvicorn may silently accept sends on a closed socket. Use a single
+        # reader so watching for disconnects cannot steal a request body.
+        incoming: asyncio.Queue[Message | Exception] = asyncio.Queue(maxsize=1)
+        sent = False
+
+        async def monitor() -> None:
             nonlocal disconnected
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                disconnected = True
+            try:
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        disconnected = not sent
+                        await incoming.put(message)
+                        return
+                    await incoming.put(message)
+                    if message.get("more_body"):
+                        await incoming.join()
+            except Exception as exc:
+                await incoming.put(exc)
+
+        # Do not start reading an upload (or trigger 100 Continue) before
+        # the application asks for it. A bodyless GET may never call receive.
+        watcher = None
+        if (
+            request.method in {"GET", "HEAD"}
+            and request.headers.get("content-length", "0") == "0"
+            and "transfer-encoding" not in request.headers
+        ):
+            watcher = asyncio.create_task(monitor())
+
+        async def observe_receive() -> Message:
+            nonlocal watcher
+            if watcher is None:
+                watcher = asyncio.create_task(monitor())
+            if watcher.done() and incoming.empty():
+                return {"type": "http.disconnect"}
+            message = await incoming.get()
+            incoming.task_done()
+            if isinstance(message, Exception):
+                raise message
             return message
 
         async def observe_send(message: Message) -> None:
-            nonlocal status, disconnected
+            nonlocal status, disconnected, sent
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                sent = True
             try:
                 await send(message)
             except OSError:
@@ -55,6 +93,10 @@ class LoggingMiddleware:
             error_kind = "database"
             raise
         finally:
+            if watcher is not None:
+                watcher.cancel()
+                with suppress(asyncio.CancelledError):
+                    await watcher
             if disconnected:
                 status = 499
                 error_kind = "client_disconnect"
