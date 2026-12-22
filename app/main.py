@@ -58,9 +58,7 @@ def create_app() -> FastAPI:
     if settings.metrics_enabled:
         app.add_middleware(MetricsMiddleware)
     app.add_middleware(ResponseEnvelopeMiddleware)
-    app.add_middleware(LoggingMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestIdMiddleware)
 
     if settings.cors_enabled:
         app.add_middleware(
@@ -70,6 +68,9 @@ def create_app() -> FastAPI:
             allow_credentials=True,
             allow_headers=["*"],
         )
+
+    app.add_middleware(LoggingMiddleware)
+    app.add_middleware(RequestIdMiddleware)
 
     # Rate limiting
     from slowapi import Limiter

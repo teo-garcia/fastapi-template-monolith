@@ -120,7 +120,9 @@ contraction with the first code release that stops using the old shape.
 Structured logs via structlog with request ID propagation. An incoming
 `x-request-id` is kept only if it matches `[A-Za-z0-9._-]{1,128}`; otherwise a
 new one is generated. Requests that match no route are counted as
-`route="unmatched"`.
+`route="unmatched"`. The `request` event includes `request_id`, method, route
+pattern, status and `duration_ms`. Set `LOG_JSON=false` for console output in
+development. Framework logs retain the source and severity without message text.
 
 ### API Errors
 
@@ -129,7 +131,7 @@ invalid values and unknown fields return 422, broken JSON 400, an unsupported
 content type 415, an unknown task 404. A 422 adds `errors`, a map from each
 field (or query parameter, dotted when nested, `body` for a non-object body)
 to its messages. Task ids are strings. Unexpected errors return a generic 500;
-details go to the logs only.
+the completion log records a failure category without exception text.
 
 ### Rate Limiting and Outages
 
