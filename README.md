@@ -11,7 +11,7 @@ Prometheus metrics, and full CI/CD**
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17+-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
 
-Part of the [@teo-garcia/templates](https://github.com/teo-garcia/templates)
+Part of the [@teo-garcia/stack](https://github.com/teo-garcia/stack)
 ecosystem
 
 </div>
@@ -223,7 +223,6 @@ both versions.
 | Template                       | Description                |
 | ------------------------------ | -------------------------- |
 | `nest-template-monolith`       | NestJS equivalent          |
-| `fastapi-template-microservice` | FastAPI microservice      |
 | `next-template-fullstack`         | Next.js full-stack app      |
 | `react-router-template-fullstack` | React Router full-stack app |
 

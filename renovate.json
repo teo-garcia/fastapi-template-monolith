@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>teo-garcia/templates//renovate/active"],
+  "extends": ["github>teo-garcia/stack//renovate/active"],
   "packageRules": [
     {
       "description": "slowapi cannot see FastAPI 0.137+ nested routers, so rate limiting silently stops (tests/test_rate_limit.py)",
