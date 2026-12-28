@@ -78,6 +78,7 @@ jobs:
 
       - name: Start conformance server
         env:
+          DOCS_ENABLED: "true"
           DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/fastapi_monolith_test
           METRICS_ENABLED: "true"
           OTEL_ENABLED: "false"

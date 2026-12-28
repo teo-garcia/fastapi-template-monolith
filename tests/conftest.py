@@ -33,6 +33,7 @@ def get_test_settings() -> Settings:
 async def client(monkeypatch: MonkeyPatch) -> AsyncGenerator[AsyncClient, None]:
     settings = get_test_settings()
     monkeypatch.setenv("API_PREFIX", settings.api_prefix)
+    monkeypatch.setenv("DOCS_ENABLED", "true")
     get_settings.cache_clear()
     engine = create_async_engine(settings.database_url, echo=False)
 

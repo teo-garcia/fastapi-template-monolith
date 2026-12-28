@@ -59,8 +59,13 @@ make db-deploy
 make dev
 ```
 
-The app starts on `http://localhost:8000` and the OpenAPI docs are available at
-`/docs`.
+Open Swagger UI at `http://localhost:8000/docs`. Expand `POST /api/v1/tasks`,
+select **Try it out**, and execute the example request. The OpenAPI schema is
+available at `/openapi.json`, and FastAPI also serves ReDoc at `/redoc`.
+
+`make dev` and development Compose enable Swagger UI by default. Use
+`DOCS_ENABLED=false` to disable the documentation, schema, and Swagger UI assets.
+Production Compose keeps them disabled unless you explicitly set `DOCS_ENABLED=true`.
 
 ---
 

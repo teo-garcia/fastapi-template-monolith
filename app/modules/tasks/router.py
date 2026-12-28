@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.models import TaskStatus
+from app.modules.tasks.openapi import CREATE_TASK_EXAMPLES
 from app.modules.tasks.schemas import CreateTaskSchema, PaginationMeta, TaskListResponse, TaskResponse, UpdateTaskSchema
 from app.modules.tasks.service import TasksService
 from app.shared.database.engine import get_db
@@ -46,7 +47,11 @@ async def get_task(task_id: TaskId, service: TasksService = Depends(_get_service
 
 
 @router.post(
-    "", response_model=TaskResponse, status_code=status.HTTP_201_CREATED, responses={422: {"model": ErrorEnvelope}}
+    "",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={422: {"model": ErrorEnvelope}},
+    openapi_extra=CREATE_TASK_EXAMPLES,
 )
 async def create_task(data: CreateTaskSchema, service: TasksService = Depends(_get_service)) -> TaskResponse:
     task = await service.create(data)

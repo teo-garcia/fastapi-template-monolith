@@ -18,6 +18,7 @@ from app.shared.middleware.logging_mw import LoggingMiddleware
 from app.shared.middleware.request_id import RequestIdMiddleware
 from app.shared.middleware.response_envelope import ResponseEnvelopeMiddleware
 from app.shared.middleware.security_headers import SecurityHeadersMiddleware
+from app.shared.openapi.docs import mount_swagger_ui
 from app.shared.openapi.envelope import custom_openapi
 from app.shared.rate_limit import client_address_resolver
 from app.shared.redis.client import redis_client
@@ -44,12 +45,14 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url=None,
+        redoc_url="/redoc" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
         lifespan=lifespan,
     )
     configure_telemetry(settings, app)
+    if app.openapi_url is not None:
+        mount_swagger_ui(app, app.openapi_url)
 
     # Middleware stack (last added = first executed). The rate limiter is added
     # first so rejected requests still get request IDs, security headers, logs,
