@@ -25,7 +25,6 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_TTL: ${REDIS_TTL:-3600}
-      PORT: ${PORT:-8000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_JSON: "true"
       CORS_ENABLED: ${CORS_ENABLED:-true}
@@ -51,7 +50,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "wget -q --spider http://localhost/health/live || exit 1",
+          "wget -q --spider http://127.0.0.1/health/live || exit 1",
         ]
       interval: 30s
       timeout: 3s
