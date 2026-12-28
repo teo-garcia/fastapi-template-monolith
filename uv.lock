@@ -256,6 +256,18 @@ wheels = [
 ]
 
 [[package]]
+name = "fastapi-swagger"
+version = "0.4.68"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fastapi" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/77/df/791a769a11220f5531fc5ec684e0d311ae75249156f0c3e10d1528764f11/fastapi_swagger-0.4.68.tar.gz", hash = "sha256:f9f170b5b6a1629687b53a1455c3f9c867b667f1173776a17ebc0e731669f417", size = 507618, upload-time = "2026-11-24T08:24:59.336Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c4/21/5c49e673f933e4180248dd968a5c1a12a36a5158cd01f92dfb3108908720/fastapi_swagger-0.4.68-py3-none-any.whl", hash = "sha256:4f4dcc189b98b85be9a44419028b8e7aae74980af3f2978250885167e62273e4", size = 511509, upload-time = "2026-11-24T08:24:57.89Z" },
+]
+
+[[package]]
 name = "fastapi-template-monolith"
 version = "0.2.0"
 source = { editable = "." }
@@ -263,6 +275,7 @@ dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },
     { name = "fastapi" },
+    { name = "fastapi-swagger" },
     { name = "gunicorn" },
     { name = "httpx" },
     { name = "opentelemetry-api" },
@@ -300,6 +313,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "fastapi", specifier = ">=0.115,<0.137" },
+    { name = "fastapi-swagger", specifier = ">=0.4.68,<0.5" },
     { name = "gunicorn", specifier = ">=23.0" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "opentelemetry-api", specifier = ">=1.45.1" },

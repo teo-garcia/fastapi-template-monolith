@@ -51,7 +51,7 @@ all use Python 3.12 so their runtime behavior stays aligned.
 ## Quick Start
 
 ```bash
-uv sync
+uv sync --frozen
 cp .env.example .env
 cp .env.test.example .env.test
 docker compose up -d db redis
@@ -59,8 +59,13 @@ make db-deploy
 make dev
 ```
 
-The app starts on `http://localhost:8000` and the OpenAPI docs are available at
-`/docs`.
+Open Swagger UI at `http://localhost:8000/docs`. Expand `POST /api/v1/tasks`,
+select **Try it out**, and execute the example request. The OpenAPI schema is
+available at `/openapi.json`, and FastAPI also serves ReDoc at `/redoc`.
+
+`make dev` and development Compose enable Swagger UI by default. Use
+`DOCS_ENABLED=false` to disable the documentation, schema, and Swagger UI assets.
+Production Compose keeps them disabled unless you explicitly set `DOCS_ENABLED=true`.
 
 ---
 
@@ -153,6 +158,7 @@ about 3 s. Both recover without a restart.
 | Variable       | Description                  | Default       |
 | -------------- | ---------------------------- | ------------- |
 | `DATABASE_URL` | PostgreSQL connection string | Required      |
+| `PORT`          | Direct server or development Compose host port | `8000` |
 | `HTTP_PORT`    | Nginx host port in production compose | `8080` |
 | `API_PREFIX`   | Versioned API route prefix   | `/api/v1`     |
 | `REDIS_HOST`, `REDIS_PORT` | Redis address    | `localhost`, `6379` |
@@ -177,8 +183,9 @@ promoting beyond local development:
 - Production schema changes go through `make db-deploy`.
 - Use `docker-compose.prod.yml` for a production-like local smoke test:
   `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build`.
-  Nginx is the public entry point on `HTTP_PORT`; the app, Postgres, and Redis
-  ports are internal to the Compose network.
+  Set `HTTP_PORT` to change the public nginx port. In production Compose,
+  nginx always forwards to `app:8000` regardless of `PORT`. The app, Postgres
+  and Redis stay internal to the Compose network.
 
 ### Container Releases
 

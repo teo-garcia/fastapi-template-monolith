@@ -62,6 +62,7 @@ services:
       APP_NAME: FastAPI Monolith Template
       APP_VERSION: 1
       DEBUG: "true"
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
       API_PREFIX: /api/v1
       SHUTDOWN_TIMEOUT: 10
       DATABASE_URL: postgresql+asyncpg://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-postgres}@db:5432/${DATABASE_NAME:-fastapi_monolith}

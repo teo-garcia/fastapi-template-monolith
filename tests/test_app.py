@@ -19,6 +19,34 @@ async def test_service_info_available(client: AsyncClient) -> None:
 async def test_openapi_docs_available(client: AsyncClient) -> None:
     response = await client.get("/docs")
     assert response.status_code == 200
+    assert '"validatorUrl": null' in response.text
+    for asset in ("swagger-ui-bundle.js", "swagger-ui.css", "favicon-32x32.png"):
+        path = f"/docs/assets/{asset}"
+        assert path in response.text
+        assert (await client.get(path)).status_code == 200
+    assert (await client.get("/redoc")).status_code == 200
+    assert (await client.get("/docs/oauth2-redirect")).status_code == 200
+
+
+async def test_docs_disabled_at_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("DOCS_ENABLED", "false")
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            for path in (
+                "/docs",
+                "/docs/oauth2-redirect",
+                "/docs/assets/swagger-ui-bundle.js",
+                "/openapi.json",
+                "/redoc",
+            ):
+                assert (await client.get(path)).status_code == 404, path
+            assert (await client.get("/health/live")).status_code == 200
+    finally:
+        get_settings.cache_clear()
 
 
 @pytest.mark.e2e
@@ -49,6 +77,7 @@ async def test_openapi_schema_available(client: AsyncClient) -> None:
 
 @pytest.mark.e2e
 async def test_docs_available_when_rate_limit_storage_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCS_ENABLED", "true")
     monkeypatch.setenv("REDIS_HOST", "127.0.0.1")
     monkeypatch.setenv("REDIS_PORT", "1")
     get_settings.cache_clear()
@@ -122,3 +151,29 @@ async def test_openapi_documents_task_path_and_validation_errors(client: AsyncCl
     errors = schemas["ErrorEnvelope"]["properties"]["errors"]["anyOf"][0]
     assert errors["additionalProperties"]["items"] == {"type": "string"}
     assert "success" in schemas["ErrorEnvelope"]["required"]
+
+
+@pytest.mark.e2e
+async def test_create_task_openapi_examples_match_the_api(client: AsyncClient) -> None:
+    path = "/api/v1/tasks"
+    operation = (await client.get("/openapi.json")).json()["paths"][path]["post"]
+    example = operation["requestBody"]["content"]["application/json"]["example"]
+    assert example == {
+        "title": "Plan the release",
+        "description": "Review the checklist",
+        "priority": 3,
+        "status": "PENDING",
+    }
+    response = await client.post(path, json=example)
+    assert response.status_code == 201
+    documented = operation["responses"]["201"]["content"]["application/json"]["example"]
+    created = response.json()
+    assert created.keys() == documented.keys()
+    assert created["data"].keys() == documented["data"].keys()
+    assert {field: created["data"][field] for field in example} == example
+
+    response = await client.post(path, json={**example, "title": "   "})
+    assert response.status_code == 422
+    documented = operation["responses"]["422"]["content"]["application/json"]["example"]
+    rejected = response.json()
+    assert {**rejected, "timestamp": documented["timestamp"], "meta": documented["meta"]} == documented

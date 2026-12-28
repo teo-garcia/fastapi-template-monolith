@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from urllib.parse import quote
 
@@ -17,6 +18,7 @@ class Settings(BaseSettings):
     app_name: str = "FastAPI Monolith Template"
     app_version: str = "1"
     debug: bool = False
+    docs_enabled: bool = Field(default_factory=lambda: os.environ.get("DOCS_DEV_DEFAULT") == "true")
     port: int = 8000
     api_prefix: str = "/api/v1"
     shutdown_timeout: int = 10
